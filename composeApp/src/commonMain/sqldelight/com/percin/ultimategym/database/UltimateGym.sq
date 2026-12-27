@@ -1,0 +1,343 @@
+CREATE TABLE WorkoutSession (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    startTime INTEGER NOT NULL,
+    endTime INTEGER,
+    note TEXT
+);
+
+CREATE TABLE WorkoutProgram (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    isActive INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE ProgramDay (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    programId INTEGER NOT NULL,
+    dayName TEXT NOT NULL,
+    dayOrder INTEGER NOT NULL,
+    isCompleted INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY (programId) REFERENCES WorkoutProgram(id) ON DELETE CASCADE
+);
+
+CREATE TABLE Exercise (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL
+);
+
+CREATE TABLE ProgramExercise (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    programDayId INTEGER NOT NULL,
+    exerciseId INTEGER NOT NULL,
+    orderIndex INTEGER NOT NULL,
+    sets INTEGER NOT NULL DEFAULT 3,
+    FOREIGN KEY (programDayId) REFERENCES ProgramDay(id) ON DELETE CASCADE,
+    FOREIGN KEY (exerciseId) REFERENCES Exercise(id) ON DELETE CASCADE
+);
+
+CREATE TABLE ProgramExerciseSet (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    programExerciseId INTEGER NOT NULL,
+    setNumber INTEGER NOT NULL,
+    weight REAL,
+    reps INTEGER,
+    FOREIGN KEY (programExerciseId) REFERENCES ProgramExercise(id) ON DELETE CASCADE,
+    UNIQUE(programExerciseId, setNumber)
+);
+
+CREATE TABLE WorkoutSetLog (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    sessionId INTEGER NOT NULL,
+    exerciseId INTEGER NOT NULL,
+    programExerciseId INTEGER,
+    setNumber INTEGER NOT NULL,
+    weight REAL,
+    reps INTEGER,
+    performanceIndicator INTEGER,
+    timestamp INTEGER NOT NULL,
+    FOREIGN KEY (sessionId) REFERENCES WorkoutSession(id) ON DELETE CASCADE,
+    FOREIGN KEY (exerciseId) REFERENCES Exercise(id) ON DELETE CASCADE,
+    FOREIGN KEY (programExerciseId) REFERENCES ProgramExercise(id) ON DELETE CASCADE
+);
+
+CREATE TABLE CalendarEntry (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL UNIQUE,
+    programId INTEGER NOT NULL,
+    programDayId INTEGER NOT NULL REFERENCES ProgramDay(id),
+    status INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE Supplement (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    dosage TEXT,
+    unit TEXT,
+    colorTag TEXT NOT NULL DEFAULT '#4CAF93',
+    morning INTEGER NOT NULL DEFAULT 0,
+    noon INTEGER NOT NULL DEFAULT 0,
+    evening INTEGER NOT NULL DEFAULT 0,
+    repeatType TEXT NOT NULL DEFAULT 'daily',
+    notes TEXT,
+    isActive INTEGER NOT NULL DEFAULT 1,
+    reminderHour INTEGER,
+    reminderMinute INTEGER
+);
+
+CREATE TABLE SupplementLog (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    supplementId INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    timeOfDay TEXT NOT NULL,
+    takenAt INTEGER,
+    FOREIGN KEY (supplementId) REFERENCES Supplement(id) ON DELETE CASCADE,
+    UNIQUE(supplementId, date, timeOfDay)
+);
+
+getAllExercises:
+SELECT * FROM Exercise;
+
+insertExercise:
+INSERT INTO Exercise(name) VALUES (?);
+
+getAllPrograms:
+SELECT * FROM WorkoutProgram;
+
+getActiveProgram:
+SELECT * FROM WorkoutProgram WHERE isActive = 1 LIMIT 1;
+
+insertProgram:
+INSERT INTO WorkoutProgram(name, isActive) VALUES (?, ?);
+
+deactivateAllPrograms:
+UPDATE WorkoutProgram SET isActive = 0;
+
+activateProgram:
+UPDATE WorkoutProgram SET isActive = 1 WHERE id = ?;
+
+getProgramDays:
+SELECT * FROM ProgramDay WHERE programId = ? ORDER BY dayOrder;
+
+insertProgramDay:
+INSERT INTO ProgramDay(programId, dayName, dayOrder, isCompleted) VALUES (?, ?, ?, 0);
+
+getProgramExercises:
+SELECT * FROM ProgramExercise WHERE programDayId = ? ORDER BY orderIndex;
+
+insertProgramExercise:
+INSERT INTO ProgramExercise(programDayId, exerciseId, orderIndex, sets)
+VALUES (?, ?, ?, ?);
+
+updateProgramExercise:
+UPDATE ProgramExercise
+SET sets = ?
+WHERE id = ?;
+
+upsertProgramExerciseSet:
+INSERT OR REPLACE INTO ProgramExerciseSet(programExerciseId, setNumber, weight, reps)
+VALUES (?, ?, ?, ?);
+
+getProgramExerciseSets:
+SELECT * FROM ProgramExerciseSet
+WHERE programExerciseId = ?
+ORDER BY setNumber;
+
+deleteProgramExerciseSets:
+DELETE FROM ProgramExerciseSet WHERE programExerciseId = ?;
+
+startSession:
+INSERT INTO WorkoutSession(startTime, note) VALUES (?, ?);
+
+endSession:
+UPDATE WorkoutSession SET endTime = ? WHERE id = ?;
+
+logSet:
+INSERT INTO WorkoutSetLog(sessionId, exerciseId, programExerciseId, setNumber, weight, reps, performanceIndicator, timestamp)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+deleteProgram:
+DELETE FROM WorkoutProgram WHERE id = ?;
+
+deleteProgramDay:
+DELETE FROM ProgramDay WHERE id = ?;
+
+deleteProgramExercise:
+DELETE FROM ProgramExercise WHERE id = ?;
+
+deleteExercise:
+DELETE FROM Exercise WHERE id = ?;
+
+deleteProgramExercisesByExerciseId:
+DELETE FROM ProgramExercise WHERE exerciseId = ?;
+
+updateProgramExerciseOrder:
+UPDATE ProgramExercise SET orderIndex = ? WHERE id = ?;
+
+renameProgramDay:
+UPDATE ProgramDay SET dayName = ? WHERE id = ?;
+
+updateDayOrder:
+UPDATE ProgramDay SET dayOrder = ? WHERE id = ?;
+
+renameProgram:
+UPDATE WorkoutProgram SET name = ? WHERE id = ?;
+
+getProgramById:
+SELECT * FROM WorkoutProgram WHERE id = ? LIMIT 1;
+
+getCalendarEntriesForMonth:
+SELECT * FROM CalendarEntry WHERE date LIKE ? || '%' ORDER BY date;
+
+insertCalendarEntry:
+INSERT OR IGNORE INTO CalendarEntry(date, programId, programDayId, status)
+VALUES (?, ?, ?, ?);
+
+setCalendarEntryStatus:
+UPDATE CalendarEntry SET status = ? WHERE date = ?;
+
+setCalendarEntryProgramDay:
+UPDATE CalendarEntry SET programDayId = ? WHERE date = ?;
+
+getFuturePlannedEntries:
+SELECT * FROM CalendarEntry WHERE date > ? AND status = 0 ORDER BY date;
+
+getCalendarEntryByDate:
+SELECT * FROM CalendarEntry WHERE date = ? LIMIT 1;
+
+getLastEntryBeforeDate:
+SELECT * FROM CalendarEntry WHERE programId = ? AND date < ? ORDER BY date DESC LIMIT 1;
+
+getAllSupplements:
+SELECT * FROM Supplement WHERE isActive = 1 ORDER BY name;
+
+insertSupplement:
+INSERT INTO Supplement(name, dosage, unit, colorTag, morning, noon, evening, repeatType, notes, reminderHour, reminderMinute)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateSupplement:
+UPDATE Supplement
+SET name = ?, dosage = ?, unit = ?, colorTag = ?,
+    morning = ?, noon = ?, evening = ?,
+    repeatType = ?, notes = ?,
+    reminderHour = ?, reminderMinute = ?
+WHERE id = ?;
+
+deleteSupplement:
+UPDATE Supplement SET isActive = 0 WHERE id = ?;
+
+getCompletedSessions:
+SELECT id, startTime, endTime
+FROM WorkoutSession
+WHERE endTime IS NOT NULL
+ORDER BY startTime DESC;
+
+getCompletedCalendarEntries:
+SELECT date FROM CalendarEntry
+WHERE status = 1
+ORDER BY date DESC;
+
+getSetLogsGroupedByExercise:
+SELECT
+    wsl.exerciseId,
+    e.name AS exerciseName,
+    wsl.timestamp,
+    MAX(wsl.weight) AS maxWeight
+FROM WorkoutSetLog wsl
+JOIN Exercise e ON e.id = wsl.exerciseId
+WHERE wsl.weight IS NOT NULL
+GROUP BY wsl.exerciseId, date(wsl.timestamp / 1000, 'unixepoch')
+ORDER BY wsl.exerciseId, wsl.timestamp ASC;
+
+getExercisesWithLogs:
+SELECT DISTINCT e.id, e.name
+FROM Exercise e
+JOIN WorkoutSetLog wsl ON wsl.exerciseId = e.id
+WHERE wsl.weight IS NOT NULL
+ORDER BY e.name;
+
+getTodayExercisesForProgram:
+SELECT
+    pe.id           AS programExerciseId,
+    pe.exerciseId   AS exerciseId,
+    pe.orderIndex   AS orderIndex,
+    pe.sets         AS sets,
+    e.name          AS exerciseName,
+    pd.id           AS programDayId,
+    pd.dayName      AS dayName
+FROM CalendarEntry ce
+JOIN ProgramDay pd      ON pd.id = ce.programDayId
+JOIN ProgramExercise pe ON pe.programDayId = pd.id
+JOIN Exercise e         ON e.id = pe.exerciseId
+WHERE ce.date = ?
+  AND ce.status != 2
+ORDER BY pe.orderIndex ASC;
+
+getTodayProgramDay:
+SELECT pd.*
+FROM CalendarEntry ce
+JOIN ProgramDay pd ON pd.id = ce.programDayId
+WHERE ce.date = ? AND ce.status != 2
+LIMIT 1;
+
+getLastInsertedId:
+SELECT last_insert_rowid();
+
+getSupplementLogsForDate:
+SELECT * FROM SupplementLog WHERE date = ?;
+
+insertSupplementLog:
+INSERT OR IGNORE INTO SupplementLog(supplementId, date, timeOfDay, takenAt)
+VALUES (?, ?, ?, ?);
+
+unmarkSupplementTaken:
+UPDATE SupplementLog SET takenAt = NULL
+WHERE supplementId = ? AND date = ? AND timeOfDay = ?;
+
+getLastTakenDates:
+SELECT supplementId, MAX(date) AS lastDate FROM SupplementLog
+WHERE takenAt IS NOT NULL
+GROUP BY supplementId;
+
+getTakenColorsBetween:
+SELECT l.date, s.colorTag FROM SupplementLog l
+JOIN Supplement s ON s.id = l.supplementId
+WHERE l.takenAt IS NOT NULL AND s.isActive = 1
+AND l.date >= :fromDate AND l.date < :toDate
+GROUP BY l.date, s.id
+ORDER BY l.date, s.name, s.id;
+
+getProgramDayById:
+SELECT * FROM ProgramDay WHERE id = ?;
+
+getAllSupplementsIncludeInactive:
+SELECT * FROM Supplement ORDER BY name;
+
+upsertSupplementTaken:
+INSERT OR REPLACE INTO SupplementLog(supplementId, date, timeOfDay, takenAt)
+VALUES (?, ?, ?, ?);
+
+getPastPlannedEntries:
+SELECT * FROM CalendarEntry WHERE date < ? AND status = 0 ORDER BY date;
+
+getCompletedSessionsBetween:
+SELECT * FROM WorkoutSession
+WHERE endTime IS NOT NULL AND startTime >= ? AND startTime < ?
+ORDER BY startTime;
+
+getOpenSessions:
+SELECT * FROM WorkoutSession WHERE endTime IS NULL ORDER BY id DESC;
+
+getSetLogsForSession:
+SELECT * FROM WorkoutSetLog WHERE sessionId = ? ORDER BY timestamp ASC, id ASC;
+
+deleteSetLog:
+DELETE FROM WorkoutSetLog
+WHERE sessionId = ? AND programExerciseId = ? AND setNumber = ?;
+
+deleteSession:
+DELETE FROM WorkoutSession WHERE id = ?;
+
+deleteFuturePlannedEntriesFrom:
+DELETE FROM CalendarEntry
+WHERE status = 0
+AND date >= :fromDate;
