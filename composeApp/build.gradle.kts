@@ -59,7 +59,7 @@ kotlin {
         iosSimulatorArm64()
     ).forEach { iosTarget ->
         iosTarget.binaries.framework {
-            baseName = "UltimateGYM"
+            baseName = "ComposeApp"
             isStatic = true
         }
     }

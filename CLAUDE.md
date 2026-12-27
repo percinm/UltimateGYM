@@ -25,7 +25,7 @@ Run from the directory containing `settings.gradle.kts`. On Windows use `.\gradl
 
 ## Modules
 
-- `composeApp`: all shared code, built as an Android library (`com.android.kotlin.multiplatform.library`) and a static iOS framework named `UltimateGYM`.
+- `composeApp`: all shared code, built as an Android library (`com.android.kotlin.multiplatform.library`) and a static iOS framework named `ComposeApp` (what the Swift code imports; the app's own Swift module is already called `UltimateGYM`).
 - `androidApp`: thin application module with `MainActivity`, the manifest and launcher icons. The manifest declares receivers (`.notification.*`) whose classes live in `composeApp/src/androidMain`.
 - `iosApp`: Swift shell hosting `MainViewController()` from `iosMain`.
 
